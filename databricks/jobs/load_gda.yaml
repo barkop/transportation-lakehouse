@@ -1,0 +1,54 @@
+resources:
+  jobs:
+    job_load_gda:
+      name: job_load_gda
+      schedule:
+        quartz_cron_expression: 23 0 5 ? * Wed
+        timezone_id: UTC
+        pause_status: UNPAUSED
+      tasks:
+        - task_key: init_task_gda
+          notebook_task:
+            notebook_path: /Workspace/Users/user@domain.pl/notebooks/load_gda/init_task_gda
+            base_parameters:
+              par_env: prd
+              par_days_back: "8"
+              par_start_date: ""
+              par_end_date: ""
+            source: WORKSPACE
+          job_cluster_key: 16_gb_4_cores_jobs
+        - task_key: raw_to_bronze_gda
+          depends_on:
+            - task_key: init_task_gda
+          notebook_task:
+            notebook_path: /Workspace/Users/user@domain.pl/notebooks/load_gda/raw_to_bronze_gda
+            source: WORKSPACE
+          job_cluster_key: 16_gb_4_cores_jobs
+        - task_key: bronze_to_silver_gda
+          depends_on:
+            - task_key: raw_to_bronze_gda
+          notebook_task:
+            notebook_path: /Workspace/Users/user@domain.pl/notebooks/load_gda/bronze_to_silver_gda
+            source: WORKSPACE
+          job_cluster_key: 16_gb_4_cores_jobs
+        - task_key: silver_to_gold_gda
+          depends_on:
+            - task_key: bronze_to_silver_gda
+          notebook_task:
+            notebook_path: /Workspace/Users/user@domain.pl/notebooks/load_gda/silver_to_gold_gda
+            source: WORKSPACE
+          job_cluster_key: 16_gb_4_cores_jobs
+      job_clusters:
+        - job_cluster_key: 16_gb_4_cores_jobs
+          new_cluster:
+            cluster_name: ""
+            spark_version: 17.3.x-scala2.13
+            node_type_id: Standard_D4ds_v4
+            spark_env_vars:
+              PYSPARK_PYTHON: /databricks/python3/bin/python3
+            data_security_mode: DATA_SECURITY_MODE_STANDARD
+            runtime_engine: STANDARD
+            kind: CLASSIC_PREVIEW
+            is_single_node: true
+      queue:
+        enabled: true
